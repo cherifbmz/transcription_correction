@@ -157,10 +157,12 @@ const server = http.createServer(async (req, res) => {
       if (!ds) throw new Error('المجلد غير صالح أو غير موجود');
       const rows = readCsvRows(ds.csvPath);
       const cache = readVerificationCache(ds.datasetPath);
-      const rowsWithStatus = rows.map(row => ({
-        ...row,
-        done: !!cache[row.id]
-      }));
+      const rowsWithStatus = rows.map(row => {
+        const entry = cache[row.id];
+        const doneFlag = (entry === true) || (entry && typeof entry === 'object' && entry.done === true);
+        const durationVal = (entry && typeof entry === 'object' && typeof entry.duration === 'number') ? entry.duration : undefined;
+        return { ...row, done: !!doneFlag, duration: durationVal };
+      });
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify(rowsWithStatus));
     } catch (error) {
@@ -202,7 +204,14 @@ const server = http.createServer(async (req, res) => {
       if (!ds) throw new Error('المجلد غير صالح أو غير موجود');
       
       const cache = readVerificationCache(ds.datasetPath);
-      cache[payload.id] = !!payload.done;
+      // Preserve duration if provided or existing
+      const existing = cache[payload.id];
+      const durationVal = (typeof payload.duration === 'number') ? payload.duration : (existing && typeof existing === 'object' && typeof existing.duration === 'number' ? existing.duration : undefined);
+      if (typeof durationVal === 'number') {
+        cache[payload.id] = { done: !!payload.done, duration: durationVal };
+      } else {
+        cache[payload.id] = !!payload.done;
+      }
       writeVerificationCache(ds.datasetPath, cache);
       
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
