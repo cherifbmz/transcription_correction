@@ -17,10 +17,10 @@ function safeFolderName(name) {
 function getDatasetRoot(folder) {
   if (!folder) return null;
   const datasetPath = path.join(workspaceRoot, folder);
-  // Try metadata_filtered.csv first, then metadata.csv
-  let csvPath = path.join(datasetPath, 'metadata_filtered.csv');
+  // Try metadata.csv first, then metadata_filtered.csv
+  let csvPath = path.join(datasetPath, 'metadata.csv');
   if (!fs.existsSync(csvPath)) {
-    csvPath = path.join(datasetPath, 'metadata.csv');
+    csvPath = path.join(datasetPath, 'metadata_filtered.csv');
   }
   const wavsPath = path.join(datasetPath, 'wavs');
   try {
@@ -54,13 +54,74 @@ function writeVerificationCache(datasetPath, cache) {
   fs.writeFileSync(cachePath, JSON.stringify(cache, null, 2), 'utf8');
 }
 
+function detectDelimiter(lines) {
+  // Check the first few non-empty lines (skip potential headers)
+  for (const line of lines) {
+    if (line.includes('|')) return '|';
+    if (line.includes(',')) return ',';
+  }
+  return '|'; // default fallback
+}
+
+function isHeaderRow(line) {
+  // Skip rows that look like CSV headers (e.g. "Column1,Column2")
+  const lower = line.toLowerCase();
+  return lower.startsWith('column') || lower.startsWith('"column');
+}
+
+function parseCsvLine(line, delimiter) {
+  // Handle quoted fields for comma-delimited CSVs
+  if (delimiter === ',') {
+    const result = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && i + 1 < line.length && line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === delimiter && !inQuotes) {
+        result.push(current);
+        current = '';
+      } else {
+        current += ch;
+      }
+    }
+    result.push(current);
+    return result;
+  }
+  // For pipe delimiter, simple split
+  return line.split(delimiter);
+}
+
 function readCsvRows(csvPath) {
   const raw = fs.readFileSync(csvPath, 'utf8');
   const lines = raw.split(/\r?\n/).filter(Boolean);
-  return lines.map(line => {
-    const parts = line.split('|');
-    return { id: parts[0], text: parts.slice(1).join('|') };
-  });
+  const delimiter = detectDelimiter(lines);
+  console.log(`نوع الفاصل المكتشف: "${delimiter === '|' ? 'pipe' : 'comma'}" في ${path.basename(csvPath)}`);
+  
+  const rows = [];
+  for (const line of lines) {
+    // Skip header rows
+    if (isHeaderRow(line)) continue;
+    
+    const parts = parseCsvLine(line, delimiter);
+    const id = (parts[0] || '').trim();
+    const text = parts.slice(1).join(delimiter === '|' ? '|' : ',').trim();
+    
+    // Skip rows with empty id
+    if (!id) continue;
+    
+    rows.push({ id, text });
+  }
+  
+  // Store detected delimiter for writing later
+  readCsvRows._lastDelimiter = delimiter;
+  return rows;
 }
 
 function writeCsvRows(csvPath, rows) {
@@ -68,7 +129,9 @@ function writeCsvRows(csvPath, rows) {
   if (fs.existsSync(csvPath)) {
     fs.copyFileSync(csvPath, backupPath);
   }
-  const content = rows.map(row => `${row.id}|${row.text}`).join('\n') + '\n';
+  // Use the delimiter that was detected when reading
+  const delimiter = readCsvRows._lastDelimiter || '|';
+  const content = rows.map(row => `${row.id}${delimiter}${row.text}`).join('\n') + '\n';
   fs.writeFileSync(csvPath, content, 'utf8');
 }
 
