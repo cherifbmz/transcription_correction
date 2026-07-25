@@ -814,8 +814,8 @@
       const h = Math.floor(seconds / 3600);
       const m = Math.floor((seconds % 3600) / 60);
       const s = Math.floor(seconds % 60);
-      if (h > 0) return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-      return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+      if (h > 0) return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     }
 
     function updateCounters() {
@@ -851,7 +851,9 @@
 
         const a = document.createElement('audio');
         a.preload = 'metadata';
-        a.src = `/wavs/${encodeURIComponent(state.folder)}/${encodeURIComponent(row.id)}.wav`;
+        const cleanId = row.id.replace(/^.*[/\\]/, '');
+        const audioFileName = cleanId.toLowerCase().endsWith('.wav') ? cleanId : `${cleanId}.wav`;
+        a.src = `/wavs/${encodeURIComponent(state.folder)}/${encodeURIComponent(audioFileName)}`;
         window._audioLoaders[row.id] = a;
 
         a.addEventListener('loadedmetadata', () => {
@@ -905,12 +907,17 @@
 
     // Render detail panel for selected row
     function renderCurrent() {
+      // Cancel any pending auto-replay from the previous segment
+      clearTimeout(replayTimeout);
+
       const row = state.rows[state.index];
       if (!row) return;
 
       whisperText.textContent = row.text;
       editText.value = row.text;
-      audioPlayer.src = `/wavs/${encodeURIComponent(state.folder)}/${encodeURIComponent(row.id)}.wav`;
+      const cleanId = row.id.replace(/^.*[/\\]/, '');
+      const audioFileName = cleanId.toLowerCase().endsWith('.wav') ? cleanId : `${cleanId}.wav`;
+      audioPlayer.src = `/wavs/${encodeURIComponent(state.folder)}/${encodeURIComponent(audioFileName)}`;
       audioId.textContent = row.id;
 
       // Update completion details status
@@ -1065,6 +1072,16 @@
         showToast('أنت في المقطع الأول 🏁');
       }
     }
+
+    // Auto-replay: when audio ends, wait 1s then replay
+    let replayTimeout = null;
+    audioPlayer.addEventListener('ended', () => {
+      clearTimeout(replayTimeout);
+      replayTimeout = setTimeout(() => {
+        audioPlayer.currentTime = 0;
+        audioPlayer.play();
+      }, 1000);
+    });
 
     // Setup event listeners
     saveButton.addEventListener('click', saveCurrent);

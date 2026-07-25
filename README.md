@@ -53,3 +53,9 @@ node scripts/fill_durations.js audio1
 ```
 
 This updates `audio1/verification_cache.json` with `duration` metadata for each audio ID.
+
+
+
+node scripts/fill_durations.js darija_ttoptimal502
+
+node scripts/fill_durations.js "train-00001-of-00055 clean"

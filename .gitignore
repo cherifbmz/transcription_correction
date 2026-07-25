@@ -1,3 +1,34 @@
+# Datasets & Media
+darija_*
+habibi_*
+train-*
 audio1/
-darija_tts/
+تحدي ربح 100 مليون في شهر/
+*.rar
+*.zip
+*.wav
+*.mp3
+*.flac
+*.ogg
+verification_cache.json
+
+# Logs & Caches
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+Thumbs.db
+
+# Dependencies & Build output
+node_modules/
+.next/
+dist/
+build/
+
+# Environment files
+.env.local
+.env*.local
+
+# Backup & Misc
 *.bak
+New folder/

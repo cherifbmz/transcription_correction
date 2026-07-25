@@ -10,7 +10,9 @@ const backupSuffix = '.bak';
 
 function safeFolderName(name) {
   if (!name || typeof name !== 'string') return '';
-  const safe = name.replace(/[^a-zA-Z0-9_\-]/g, '');
+  try { name = decodeURIComponent(name); } catch (e) {}
+  if (name === '..' || name === '.') return '';
+  const safe = name.replace(/[/\\]/g, '');
   return safe;
 }
 
@@ -24,12 +26,12 @@ function getDatasetRoot(folder) {
   }
   const wavsPath = path.join(datasetPath, 'wavs');
   try {
-    if (fs.statSync(datasetPath).isDirectory() && 
-        fs.existsSync(csvPath) && 
-        fs.statSync(wavsPath).isDirectory()) {
+    if (fs.statSync(datasetPath).isDirectory() &&
+      fs.existsSync(csvPath) &&
+      fs.statSync(wavsPath).isDirectory()) {
       return { datasetPath, csvPath, wavsPath };
     }
-  } catch (e) {}
+  } catch (e) { }
   return null;
 }
 
@@ -103,22 +105,22 @@ function readCsvRows(csvPath) {
   const lines = raw.split(/\r?\n/).filter(Boolean);
   const delimiter = detectDelimiter(lines);
   console.log(`نوع الفاصل المكتشف: "${delimiter === '|' ? 'pipe' : 'comma'}" في ${path.basename(csvPath)}`);
-  
+
   const rows = [];
   for (const line of lines) {
     // Skip header rows
     if (isHeaderRow(line)) continue;
-    
+
     const parts = parseCsvLine(line, delimiter);
     const id = (parts[0] || '').trim();
     const text = parts.slice(1).join(delimiter === '|' ? '|' : ',').trim();
-    
+
     // Skip rows with empty id
     if (!id) continue;
-    
+
     rows.push({ id, text });
   }
-  
+
   // Store detected delimiter for writing later
   readCsvRows._lastDelimiter = delimiter;
   return rows;
@@ -248,7 +250,13 @@ const server = http.createServer(async (req, res) => {
 
       // Save to verification cache
       const cache = readVerificationCache(ds.datasetPath);
-      cache[payload.id] = true;
+      const existing = cache[payload.id];
+      const durationVal = (typeof payload.duration === 'number') ? payload.duration : (existing && typeof existing === 'object' && typeof existing.duration === 'number' ? existing.duration : undefined);
+      if (typeof durationVal === 'number') {
+        cache[payload.id] = { done: true, duration: durationVal };
+      } else {
+        cache[payload.id] = true;
+      }
       writeVerificationCache(ds.datasetPath, cache);
 
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -265,7 +273,7 @@ const server = http.createServer(async (req, res) => {
       const payload = await parseBody(req);
       const ds = getDatasetRoot(payload.folder);
       if (!ds) throw new Error('المجلد غير صالح أو غير موجود');
-      
+
       const cache = readVerificationCache(ds.datasetPath);
       // Preserve duration if provided or existing
       const existing = cache[payload.id];
@@ -276,7 +284,7 @@ const server = http.createServer(async (req, res) => {
         cache[payload.id] = !!payload.done;
       }
       writeVerificationCache(ds.datasetPath, cache);
-      
+
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ ok: true }));
     } catch (error) {
@@ -302,7 +310,9 @@ const server = http.createServer(async (req, res) => {
       delete cache[payload.id];
       writeVerificationCache(ds.datasetPath, cache);
 
-      const audioPath = path.join(ds.wavsPath, `${removed.id}.wav`);
+      const cleanId = removed.id.replace(/^.*[/\\]/, '');
+      const audioFileName = cleanId.toLowerCase().endsWith('.wav') ? cleanId : `${cleanId}.wav`;
+      const audioPath = path.join(ds.wavsPath, audioFileName);
       if (fs.existsSync(audioPath)) fs.unlinkSync(audioPath);
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ ok: true }));
@@ -315,9 +325,11 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname.startsWith('/wavs/')) {
     const fragments = pathname.split('/').filter(Boolean);
-    if (fragments.length === 3 && fragments[0] === 'wavs') {
+    if (fragments.length >= 3 && fragments[0] === 'wavs') {
       const folder = safeFolderName(fragments[1]);
-      const fileName = path.basename(fragments[2]);
+      let rawFileName = fragments[fragments.length - 1];
+      try { rawFileName = decodeURIComponent(rawFileName); } catch (e) {}
+      const fileName = path.basename(rawFileName);
       const ds = getDatasetRoot(folder);
       if (ds) {
         const target = path.join(ds.wavsPath, fileName);

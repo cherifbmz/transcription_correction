@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+:root {
+  /* Qahwa (coffee) palette — grounded in the dataset's own world */
+  --espresso: #1c1410;
+  --espresso-light: #2a201a;
+  --foam: #f2e8d5;
+  --foam-dim: #e3d6ba;
+  --amber: #c17a3d;
+  --amber-bright: #d99654;
+  --mint: #5b8c7b;
+  --mint-bright: #76ab98;
+  --paprika: #b8553d;
+  --paprika-bright: #d06f54;
+  --sand: #8a7b6c;
+  --sand-dim: #5e5347;
+  --hairline: rgba(242, 232, 213, 0.12);
+}
+
+@theme inline {
+  --color-background: var(--espresso);
+  --color-foreground: var(--foam);
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+  --font-mono: var(--font-mono);
+}
+
+body {
+  background: var(--espresso);
+  color: var(--foam);
+  font-family: var(--font-body), "Noto Naskh Arabic", serif;
+}
+
+.font-display {
+  font-family: var(--font-display), sans-serif;
+  font-stretch: 95%;
+  letter-spacing: -0.01em;
+}
+
+.font-mono-data {
+  font-family: var(--font-mono), monospace;
+}
+
+.bg-grain {
+  background-image: radial-gradient(circle at 1px 1px, rgba(242,232,213,0.035) 1px, transparent 0);
+  background-size: 3px 3px;
+}
+
+@keyframes waveform-rise {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+
+@keyframes split-flow {
+  0% { stroke-dashoffset: 24; }
+  100% { stroke-dashoffset: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
